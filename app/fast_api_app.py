@@ -285,14 +285,14 @@ def handle_chat(chat_req: ChatRequest, looker_token: str = Header(default=None, 
                         # Handle v1alpha format where text_obj has a "text" string
                         if "text" in text_obj:
                             text = text_obj["text"]
-                            fake_a2a = {
+                            stream_event = {
                                 "artifactUpdate": {
                                     "artifact": {
                                         "parts": [{"metadata": {"gda_message": {"subType": "final_response"}}, "text": text}]
                                     }
                                 }
                             }
-                            yield f"data: {json.dumps(fake_a2a)}\n\n"
+                            yield f"data: {json.dumps(stream_event)}\n\n"
                             
                         # Handle v1 format where text_obj has "parts" array and "textType"
                         elif "parts" in text_obj:
@@ -311,7 +311,7 @@ def handle_chat(chat_req: ChatRequest, looker_token: str = Header(default=None, 
                                 part_dict["metadata"] = {"gda_message": {"subType": sub_type}}
                                 
                                 if sub_type == "thought":
-                                    fake_a2a = {
+                                    stream_event = {
                                         "statusUpdate": {
                                             "status": {
                                                 "message": {
@@ -321,26 +321,26 @@ def handle_chat(chat_req: ChatRequest, looker_token: str = Header(default=None, 
                                         }
                                     }
                                 else:
-                                    fake_a2a = {
+                                    stream_event = {
                                         "artifactUpdate": {
                                             "artifact": {
                                                 "parts": [part_dict]
                                             }
                                         }
                                     }
-                                yield f"data: {json.dumps(fake_a2a)}\n\n"
+                                yield f"data: {json.dumps(stream_event)}\n\n"
                     
                     # Also support the new chart format in v1
                     if "chart" in sys_msg and "result" in sys_msg["chart"] and "vegaConfig" in sys_msg["chart"]["result"]:
                         vega_config = sys_msg["chart"]["result"]["vegaConfig"]
-                        fake_a2a = {
+                        stream_event = {
                             "artifactUpdate": {
                                 "artifact": {
                                     "parts": [{"data": {"vegaConfig": vega_config}}]
                                 }
                             }
                         }
-                        yield f"data: {json.dumps(fake_a2a)}\n\n"
+                        yield f"data: {json.dumps(stream_event)}\n\n"
                 
                 # Check for data queries and data results
                 if "systemMessage" in obj:
@@ -351,24 +351,24 @@ def handle_chat(chat_req: ChatRequest, looker_token: str = Header(default=None, 
                             data_query = data_obj["dataQuery"]
                             if "sqlQuery" in data_query:
                                 sql = data_query["sqlQuery"]
-                                fake_a2a = {
+                                stream_event = {
                                     "artifactUpdate": {
                                         "artifact": {
                                             "parts": [{"data": {"sqlQuery": sql}}]
                                         }
                                     }
                                 }
-                                yield f"data: {json.dumps(fake_a2a)}\n\n"
+                                yield f"data: {json.dumps(stream_event)}\n\n"
                             elif "looker" in data_query:
                                 looker_query = data_query["looker"]
-                                fake_a2a = {
+                                stream_event = {
                                     "artifactUpdate": {
                                         "artifact": {
                                             "parts": [{"data": {"looker": looker_query}}]
                                         }
                                     }
                                 }
-                                yield f"data: {json.dumps(fake_a2a)}\n\n"
+                                yield f"data: {json.dumps(stream_event)}\n\n"
                                 
                         if "result" in data_obj and "data" in data_obj["result"]:
                             result_data = data_obj["result"]["data"]
@@ -379,22 +379,22 @@ def handle_chat(chat_req: ChatRequest, looker_token: str = Header(default=None, 
                                 for row in result_data:
                                     md_table += "| " + " | ".join(str(row.get(k, "")) for k in keys) + " |\n"
                                 
-                                fake_a2a = {
+                                stream_event = {
                                     "artifactUpdate": {
                                         "artifact": {
                                             "parts": [{"metadata": {"gda_message": {"subType": "result_data"}}, "text": "\n" + md_table + "\n"}]
                                         }
                                     }
                                 }
-                                yield f"data: {json.dumps(fake_a2a)}\n\n"
+                                yield f"data: {json.dumps(stream_event)}\n\n"
                                 
                     if "error" in sys_msg:
                         error_msg = sys_msg["error"].get("message", "Unknown error")
-                        fake_a2a = {
+                        stream_event = {
                             "type": "error",
                             "detail": error_msg
                         }
-                        yield f"data: {json.dumps(fake_a2a)}\n\n"
+                        yield f"data: {json.dumps(stream_event)}\n\n"
                 
         except Exception as e:
             yield f"data: {json.dumps({'type': 'error', 'detail': str(e)})}\n\n"
